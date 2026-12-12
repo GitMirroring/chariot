@@ -22,17 +22,17 @@
   (define (render-channel channel hint)
    (define head (car channel))
    (define notes (cdr channel))
-   (define-values [flags renderer]
-    (if (and (assq 'flags head) (assq 'renderer head))
-     (values (cdr (assq 'flags head)) (cdr (assq 'renderer head)))
-     (let* [[engine (cdr (assq 'engine head))]
-            [engine-desc (cdr (assq engine (cdr (assq 'inst-conf head))))]
-            [config (cdr engine-desc)]]
-      (define-values [flags renderer] ((eval 'renderer (environment (car engine-desc))) config))
-      (set-car! channel (cons* (cons 'flags flags) (cons 'renderer renderer) head))
-      (values flags renderer))))
+   (define engine (cdr (assq 'engine head)))
+   (define engine-desc (cdr (assq engine (cdr (assq 'inst-conf head)))))
+   (define config (cdr engine-desc))
+   (define renderer
+    (or (and (assq 'renderer head) (cdr (assq 'renderer head)))
+     (let [[renderer (eval 'renderer (environment (car engine-desc)))]]
+      (set-car! channel (cons (cons 'renderer renderer) head))
+      renderer)))
+   (define-values [flags render] (renderer config))
    (define inst (cdr (assq 'inst head)))
-   (define fresh-channel (renderer inst (map (lambda (f) (cons f (get-curve f notes head))) flags) (sample-rate) hint))
+   (define fresh-channel (render inst (map (lambda (f) (cons f (get-curve f notes head))) flags) (sample-rate) hint))
    (cond
     [(assq 'mods head) =>
      (lambda (m)
